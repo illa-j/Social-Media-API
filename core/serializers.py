@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.models import Profile, Post
+from core.models import Profile, Post, Comment
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -49,6 +49,11 @@ class PostSerializer(serializers.ModelSerializer):
         read_only=True,
         slug_field="username"
     )
+    likes = serializers.SlugRelatedField(
+        many=True,
+        read_only=True,
+        slug_field="username"
+    )
     class Meta:
         model = Post
         fields = (
@@ -57,6 +62,47 @@ class PostSerializer(serializers.ModelSerializer):
             "title",
             "content",
             "image",
+            "likes",
             "created_at"
         )
-        read_only_fields = ("id", "author", "created_at")
+        read_only_fields = (
+            "id",
+            "author",
+            "likes",
+            "created_at"
+        )
+
+
+class PostListSerializer(PostSerializer):
+    likes = serializers.IntegerField(
+        read_only=True,
+        source="likes_count"
+    )
+
+
+class PostCommentSerializer(serializers.ModelSerializer):
+    author = serializers.SlugRelatedField(
+        many=False,
+        read_only=True,
+        slug_field="username"
+    )
+    post = serializers.SlugRelatedField(
+        many=False,
+        read_only=True,
+        slug_field="title"
+    )
+    class Meta:
+        model = Comment
+        fields = (
+            "id",
+            "author",
+            "post",
+            "content",
+            "created_at"
+        )
+        read_only_fields = (
+            "id",
+            "author",
+            "post",
+            "created_at"
+        )

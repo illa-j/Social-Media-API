@@ -112,11 +112,46 @@ class Post(models.Model):
     content = models.CharField(
         max_length=1000,
         validators=[
-            MinLengthValidator(10)
+            MinLengthValidator(50)
         ]
     )
     image = models.ImageField(upload_to=post_image_file_path, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    likes = models.ManyToManyField(
+        Profile,
+        related_name="posts_liked",
+        blank=True
+    )
+
+    @property
+    def likes_count(self):
+        return self.likes.count()
 
     class Meta:
+        ordering = ("created_at",)
         unique_together = ("author", "title")
+
+
+class Comment(models.Model):
+    post = models.ForeignKey(
+        Post,
+        on_delete=models.CASCADE,
+        related_name="comments"
+    )
+    author = models.ForeignKey(
+        Profile,
+        on_delete=models.CASCADE,
+        related_name="comments"
+    )
+    content = models.CharField(
+        max_length=255,
+        validators=[
+            MinLengthValidator(10)
+        ]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("created_at",)

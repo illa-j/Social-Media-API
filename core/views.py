@@ -1,19 +1,31 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
-from core.models import Profile, Post
-from core.permissions import PostOwnerOrReadOnly, ProfileOwnerOrReadOnly
-from core.serializers import ProfileSerializer, PostSerializer
+from core.models import (
+    Profile,
+    Post, Comment
+)
+from core.permissions import (
+    PostOwnerOrReadOnly,
+    ProfileOwnerOrReadOnly,
+    CommentOwnerOrReadOnly
+)
+from core.serializers import (
+    ProfileSerializer,
+    PostSerializer,
+    PostListSerializer,
+    PostCommentSerializer
+)
 
 
 class ProfileViewSet(ModelViewSet):
     serializer_class = ProfileSerializer
     queryset = Profile.objects.all()
-    permission_classes = (ProfileOwnerOrReadOnly,)
+    permission_classes = (IsAuthenticated, ProfileOwnerOrReadOnly)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -124,10 +136,18 @@ class ProfileViewSet(ModelViewSet):
 class PostViewSet(ModelViewSet):
     serializer_class = PostSerializer
     queryset = Post.objects.all()
-    permission_classes = (PostOwnerOrReadOnly,)
+    permission_classes = (IsAuthenticated, PostOwnerOrReadOnly)
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user.profile)
+
+    def get_serializer_class(self):
+        if self.action == "list":
+            return PostListSerializer
+        elif self.action == "comments":
+            if self.request.method == "POST":
+                return PostCommentSerializer
+        return PostSerializer
 
     def get_queryset(self):
         title = self.request.query_params.get("title")
@@ -144,11 +164,10 @@ class PostViewSet(ModelViewSet):
         detail=False,
         url_path="my",
         permission_classes=[IsAuthenticated],
-        description="Posts created by the authenticated user"
+        description="Posts created by the user"
     )
     def me(self, request):
-        author = get_object_or_404(Profile, user=request.user)
-        posts = self.queryset.filter(author=author)
+        posts = self.queryset.filter(author=request.user.profile)
         serializer = self.get_serializer(posts, many=True)
         return Response(
             serializer.data,
@@ -160,7 +179,7 @@ class PostViewSet(ModelViewSet):
         detail=False,
         url_path="followers",
         permission_classes=[IsAuthenticated],
-        description="Followers posts"
+        description="Posts from users you are following"
     )
     def followers(self, request):
         followers = request.user.profile.followers.all()
@@ -170,3 +189,79 @@ class PostViewSet(ModelViewSet):
             serializer.data,
             status=status.HTTP_200_OK
         )
+
+    @action(
+        methods=["POST"],
+        detail=True,
+        url_path="like",
+        permission_classes=[IsAuthenticated],
+        description="Like a post by id"
+    )
+    def like(self, request):
+        post = self.get_object()
+        profile = request.user.profile
+        if post.likes.filter(pk=profile.pk).exists():
+            return Response(
+                {"error": f"You have already liked this post"},
+                status=status.HTTP_200_OK
+            )
+        post.likes.add(request.user.profile)
+        return Response(
+            {
+                "message": f"You have liked this post"
+            },
+            status=status.HTTP_200_OK
+        )
+
+    @action(
+        methods=["POST"],
+        detail=True,
+        url_path="unlike",
+        permission_classes=[IsAuthenticated],
+        description="Unlike a post by id"
+    )
+    def unlike(self, request):
+        post = self.get_object()
+        profile = request.user.profile
+
+        if not post.likes.filter(pk=profile.pk).exists():
+            return Response(
+                {"error": f"You haven't liked this post"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        post.likes.remove(profile)
+
+        return Response(
+            {"message": f"You have unliked this post"},
+            status=status.HTTP_200_OK
+        )
+
+    @action(
+        methods=["GET"],
+        detail=False,
+        url_path="liked-by-me",
+        permission_classes=[IsAuthenticated],
+        description="Posts liked by the user"
+    )
+    def liked_by_me(self, request):
+        profile = request.user.profile
+        serializer = self.get_serializer(profile.posts_liked, many=True)
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+
+class CommentViewSet(ModelViewSet):
+    serializer_class = PostCommentSerializer
+    permission_classes = (IsAuthenticatedOrReadOnly, CommentOwnerOrReadOnly)
+
+    def get_queryset(self):
+        post_pk = self.kwargs.get('post_pk')
+        return Comment.objects.filter(post_id=post_pk)
+
+    def perform_create(self, serializer):
+        post_pk = self.kwargs.get('post_pk')
+        post = get_object_or_404(Post, pk=post_pk)
+        serializer.save(post=post, author=self.request.user.profile)
