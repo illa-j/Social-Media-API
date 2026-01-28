@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from core.models import Profile
+from core.models import Profile, Post
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -41,3 +41,22 @@ class ProfileSerializer(serializers.ModelSerializer):
             "following",
             "followers"
         )
+
+
+class PostSerializer(serializers.ModelSerializer):
+    author = serializers.SlugRelatedField(
+        many=False,
+        read_only=True,
+        slug_field="username"
+    )
+    class Meta:
+        model = Post
+        fields = (
+            "id",
+            "author",
+            "title",
+            "content",
+            "image",
+            "created_at"
+        )
+        read_only_fields = ("id", "author", "created_at")

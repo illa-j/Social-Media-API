@@ -3,7 +3,7 @@ import uuid
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.validators import UnicodeUsernameValidator
-from django.core.validators import RegexValidator
+from django.core.validators import RegexValidator, MinLengthValidator
 from django.db import models
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +15,13 @@ def profile_image_file_path(instance, filename):
     filename = f"{slugify(instance.full_name)}-{uuid.uuid4()}{extension}"
 
     return os.path.join("uploads/profile_pictures/", filename)
+
+
+def post_image_file_path(instance, filename):
+    _, extension = os.path.splitext(filename)
+    filename = f"{slugify(instance.author.full_name)}-{uuid.uuid4()}{extension}"
+
+    return os.path.join("uploads/post_pictures/", filename)
 
 
 class Profile(models.Model):
@@ -91,3 +98,25 @@ class Profile(models.Model):
     @property
     def full_name(self):
         return f"{self.first_name} {self.last_name}"
+
+
+class Post(models.Model):
+    author = models.ForeignKey(
+        Profile,
+        on_delete=models.CASCADE,
+        related_name="posts"
+    )
+    title = models.CharField(
+        max_length=100
+    )
+    content = models.CharField(
+        max_length=1000,
+        validators=[
+            MinLengthValidator(10)
+        ]
+    )
+    image = models.ImageField(upload_to=post_image_file_path, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("author", "title")

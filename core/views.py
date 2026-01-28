@@ -1,18 +1,19 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
-from core.models import Profile
-from core.permissions import IsOwnerOrReadOnly
-from core.serializers import ProfileSerializer
+from core.models import Profile, Post
+from core.permissions import PostOwnerOrReadOnly, ProfileOwnerOrReadOnly
+from core.serializers import ProfileSerializer, PostSerializer
 
 
 class ProfileViewSet(ModelViewSet):
-    permission_classes = (IsOwnerOrReadOnly,)
     serializer_class = ProfileSerializer
     queryset = Profile.objects.all()
+    permission_classes = (ProfileOwnerOrReadOnly,)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -114,6 +115,57 @@ class ProfileViewSet(ModelViewSet):
         followers_profiles = user_profile.followers.all()
         serializer = self.get_serializer(followers_profiles, many=True)
 
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+
+class PostViewSet(ModelViewSet):
+    serializer_class = PostSerializer
+    queryset = Post.objects.all()
+    permission_classes = (PostOwnerOrReadOnly,)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user.profile)
+
+    def get_queryset(self):
+        title = self.request.query_params.get("title")
+
+        queryset = self.queryset
+
+        if title:
+            queryset = queryset.filter(title__icontains=title)
+
+        return queryset
+
+    @action(
+        methods=["GET"],
+        detail=False,
+        url_path="my",
+        permission_classes=[IsAuthenticated],
+        description="Posts created by the authenticated user"
+    )
+    def me(self, request):
+        author = get_object_or_404(Profile, user=request.user)
+        posts = self.queryset.filter(author=author)
+        serializer = self.get_serializer(posts, many=True)
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+    @action(
+        methods=["GET"],
+        detail=False,
+        url_path="followers",
+        permission_classes=[IsAuthenticated],
+        description="Followers posts"
+    )
+    def followers(self, request):
+        followers = request.user.profile.followers.all()
+        posts = self.queryset.filter(author__in=followers)
+        serializer = self.get_serializer(posts, many=True)
         return Response(
             serializer.data,
             status=status.HTTP_200_OK
