@@ -1,6 +1,5 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
-from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 
@@ -30,7 +29,6 @@ class UserSerializer(serializers.ModelSerializer):
             user.save()
 
         return user
-
 
 class TokenBlacklistSerializer(serializers.Serializer):
     refresh_token = serializers.CharField()

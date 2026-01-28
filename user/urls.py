@@ -17,7 +17,7 @@ urlpatterns = [
     path("login/verify/", TokenVerifyView.as_view(), name="token_verify"),
     path("register/", CreateUserView.as_view(), name="register"),
     path("me/", ManageUserView.as_view(), name="me"),
-    path('logout/', LogoutView.as_view(), name='auth_logout'),
+    path("logout/", LogoutView.as_view(), name="logout"),
 ]
 
 app_name = "user"
