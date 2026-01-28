@@ -77,6 +77,16 @@ class Profile(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    following = models.ManyToManyField(
+        "self",
+        symmetrical=False,
+        related_name="followers",
+        blank=True,
+    )
+
+    @property
+    def followers(self):
+        return Profile.objects.filter(following=self)
 
     @property
     def full_name(self):
