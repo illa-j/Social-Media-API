@@ -1,7 +1,11 @@
 from django.urls import path, include
 from rest_framework_nested import routers
 
-from core.views import ProfileViewSet, PostViewSet, CommentViewSet
+from core.views import (
+    ProfileViewSet,
+    PostViewSet,
+    CommentViewSet
+)
 
 router = routers.DefaultRouter()
 router.register("profiles", ProfileViewSet)

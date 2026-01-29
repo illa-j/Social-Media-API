@@ -23,3 +23,15 @@ class CommentOwnerOrReadOnly(permissions.BasePermission):
             return True
 
         return obj.author == request.user.profile
+
+
+class HasProfile(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return hasattr(request.user, "profile")
+
+
+class HasProfileOrReadOnly(permissions.BasePermission):
+    def has_permission(self, request, view):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return hasattr(request.user, "profile")

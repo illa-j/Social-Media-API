@@ -5,6 +5,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.core.validators import RegexValidator, MinLengthValidator
 from django.db import models
+from django.utils import timezone
+from django.core.exceptions import ValidationError
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django_countries.fields import CountryField
@@ -116,6 +118,8 @@ class Post(models.Model):
         ]
     )
     image = models.ImageField(upload_to=post_image_file_path, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+    is_published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     likes = models.ManyToManyField(
@@ -127,6 +131,15 @@ class Post(models.Model):
     @property
     def likes_count(self):
         return self.likes.count()
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def clean(self):
+        if self.published_at and self.published_at < timezone.now():
+            if not self.is_published:
+                raise ValidationError("Scheduled time must be in the future")
 
     class Meta:
         ordering = ("created_at",)

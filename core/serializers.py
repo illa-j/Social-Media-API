@@ -1,6 +1,11 @@
+from django.utils import timezone
 from rest_framework import serializers
 
-from core.models import Profile, Post, Comment
+from core.models import (
+    Profile,
+    Post,
+    Comment
+)
 
 
 class ProfileSerializer(serializers.ModelSerializer):
@@ -54,6 +59,12 @@ class PostSerializer(serializers.ModelSerializer):
         read_only=True,
         slug_field="username"
     )
+
+    def validate_published_at(self, value):
+        if value and value < timezone.now():
+            raise serializers.ValidationError("Published time cannot be in the past.")
+        return value
+
     class Meta:
         model = Post
         fields = (
@@ -62,6 +73,8 @@ class PostSerializer(serializers.ModelSerializer):
             "title",
             "content",
             "image",
+            "published_at",
+            "is_published",
             "likes",
             "created_at"
         )
@@ -69,7 +82,8 @@ class PostSerializer(serializers.ModelSerializer):
             "id",
             "author",
             "likes",
-            "created_at"
+            "created_at",
+            "is_published",
         )
 
 

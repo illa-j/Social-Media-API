@@ -1,18 +1,23 @@
+from django.utils import timezone
+from core.tasks import publish_post
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from core.models import (
     Profile,
-    Post, Comment
+    Post,
+    Comment
 )
 from core.permissions import (
     PostOwnerOrReadOnly,
     ProfileOwnerOrReadOnly,
-    CommentOwnerOrReadOnly
+    CommentOwnerOrReadOnly,
+    HasProfile,
+    HasProfileOrReadOnly
 )
 from core.serializers import (
     ProfileSerializer,
@@ -47,7 +52,7 @@ class ProfileViewSet(ModelViewSet):
         methods=["POST"],
         detail=True,
         url_path="follow",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Follow a user by id"
     )
     def follow(self, request, pk=None):
@@ -78,7 +83,7 @@ class ProfileViewSet(ModelViewSet):
         methods=["POST"],
         detail=True,
         url_path="unfollow",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Unfollow a user by id"
     )
     def unfollow(self, request, pk=None):
@@ -102,7 +107,7 @@ class ProfileViewSet(ModelViewSet):
         methods=["GET"],
         detail=False,
         url_path="following",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Users that you are following"
     )
     def following(self, request):
@@ -119,7 +124,7 @@ class ProfileViewSet(ModelViewSet):
         methods=["GET"],
         detail=False,
         url_path="followers",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Users that follow you"
     )
     def followers(self, request):
@@ -135,11 +140,27 @@ class ProfileViewSet(ModelViewSet):
 
 class PostViewSet(ModelViewSet):
     serializer_class = PostSerializer
-    queryset = Post.objects.all()
-    permission_classes = (IsAuthenticated, PostOwnerOrReadOnly)
+    queryset = Post.objects.filter(is_published=True)
+    permission_classes = (HasProfileOrReadOnly, PostOwnerOrReadOnly)
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user.profile)
+        published_at = serializer.validated_data.get("published_at")
+        if not published_at:
+            published_at = timezone.now()
+
+        instance = serializer.save(
+            author=self.request.user.profile,
+            published_at=published_at,
+            is_published=False
+        )
+
+        if published_at > timezone.now():
+            publish_post.apply_async(
+                (instance.id,),
+                eta=published_at
+            )
+        else:
+            publish_post.delay(instance.id)
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -163,7 +184,7 @@ class PostViewSet(ModelViewSet):
         methods=["GET"],
         detail=False,
         url_path="my",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Posts created by the user"
     )
     def me(self, request):
@@ -178,7 +199,7 @@ class PostViewSet(ModelViewSet):
         methods=["GET"],
         detail=False,
         url_path="followers",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Posts from users you are following"
     )
     def followers(self, request):
@@ -194,7 +215,7 @@ class PostViewSet(ModelViewSet):
         methods=["POST"],
         detail=True,
         url_path="like",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Like a post by id"
     )
     def like(self, request):
@@ -217,7 +238,7 @@ class PostViewSet(ModelViewSet):
         methods=["POST"],
         detail=True,
         url_path="unlike",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Unlike a post by id"
     )
     def unlike(self, request):
@@ -241,7 +262,7 @@ class PostViewSet(ModelViewSet):
         methods=["GET"],
         detail=False,
         url_path="liked-by-me",
-        permission_classes=[IsAuthenticated],
+        permission_classes=[HasProfile],
         description="Posts liked by the user"
     )
     def liked_by_me(self, request):
@@ -255,7 +276,7 @@ class PostViewSet(ModelViewSet):
 
 class CommentViewSet(ModelViewSet):
     serializer_class = PostCommentSerializer
-    permission_classes = (IsAuthenticatedOrReadOnly, CommentOwnerOrReadOnly)
+    permission_classes = (HasProfileOrReadOnly, CommentOwnerOrReadOnly)
 
     def get_queryset(self):
         post_pk = self.kwargs.get('post_pk')
