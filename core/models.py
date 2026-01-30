@@ -85,7 +85,7 @@ class Profile(models.Model):
 
 class Post(models.Model):
     author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="posts")
-    title = models.CharField(max_length=100)
+    title = models.CharField(max_length=100, unique=True, validators=[MinLengthValidator(10)])
     content = models.CharField(max_length=1000, validators=[MinLengthValidator(50)])
     image = models.ImageField(upload_to=post_image_file_path, blank=True)
     published_at = models.DateTimeField(default=timezone.now)
@@ -94,23 +94,8 @@ class Post(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     likes = models.ManyToManyField(Profile, related_name="posts_liked", blank=True)
 
-    @staticmethod
-    def validate_published_at(value, error_to_raise):
-        value = value.replace(second=0, microsecond=0)
-        now_trimmed = timezone.now().replace(second=0, microsecond=0)
-        if value < now_trimmed:
-            raise error_to_raise("Scheduled time must be in the future")
-
-    def clean(self):
-        Post.validate_published_at(self.published_at, ValidationError)
-
-    def save(self, *args, **kwargs):
-        self.full_clean()
-        super(Post, self).save(*args, **kwargs)
-
     class Meta:
         ordering = ("-created_at",)
-        unique_together = ("author", "title")
 
 
 class Comment(models.Model):

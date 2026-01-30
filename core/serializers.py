@@ -1,3 +1,4 @@
+from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 
@@ -42,6 +43,17 @@ class ProfileSerializer(serializers.ModelSerializer):
 
 
 class PostSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        published_at = attrs.get("published_at")
+
+        if published_at:
+            published_at = published_at.replace(second=0, microsecond=0)
+            now_trimmed = timezone.now().replace(second=0, microsecond=0)
+            if published_at < now_trimmed:
+                raise ValidationError("Scheduled time must be in the future")
+
+        return attrs
+
     author = serializers.SlugRelatedField(
         many=False, read_only=True, slug_field="username"
     )
@@ -70,20 +82,15 @@ class PostSerializer(serializers.ModelSerializer):
             "is_published",
         )
 
-    def validate(self, attrs):
-        author = self.context["request"].user.profile
-        title = attrs.get("title")
-        published_at = attrs.get("published_at")
 
-        if published_at:
-            Post.validate_published_at(published_at, ValidationError)
-
-        if title and Post.objects.filter(author=author, title=title).exists():
-            raise serializers.ValidationError(
-                {"title": "Post with this Author and Title already exists."}
-            )
-
-        return attrs
+class PostUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Post
+        fields = (
+            "title",
+            "content",
+            "image",
+        )
 
 
 class PostListSerializer(PostSerializer):

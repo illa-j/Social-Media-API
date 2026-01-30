@@ -28,7 +28,7 @@ from core.serializers import (
     ProfileSerializer,
     PostSerializer,
     PostListSerializer,
-    PostCommentSerializer,
+    PostCommentSerializer, PostUpdateSerializer,
 )
 
 
@@ -228,6 +228,8 @@ class PostViewSet(ModelViewSet):
     def get_serializer_class(self):
         if self.action == "list":
             return PostListSerializer
+        if self.action == "update" or self.action == "partial_update":
+            return PostUpdateSerializer
         elif self.action == "comments" and self.request.method == "POST":
             return PostCommentSerializer
         return PostSerializer
