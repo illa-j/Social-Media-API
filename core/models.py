@@ -44,32 +44,17 @@ class Profile(models.Model):
         help_text=_(
             "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only."
         ),
-        validators=[
-            UnicodeUsernameValidator()
-        ],
+        validators=[UnicodeUsernameValidator()],
         error_messages={
             "unique": _("A user with that username already exists."),
         },
     )
     first_name = models.CharField(_("first name"), max_length=150, blank=True)
     last_name = models.CharField(_("last name"), max_length=150, blank=True)
-    picture = models.ImageField(
-        upload_to=profile_image_file_path,
-        blank=True
-    )
-    bio = models.CharField(
-        max_length=500,
-        blank=True
-    )
-    birth_date = models.DateField(
-        blank=True,
-        null=True
-    )
-    gender = models.CharField(
-        max_length=1,
-        choices=Gender.choices,
-        default=Gender.N
-    )
+    picture = models.ImageField(upload_to=profile_image_file_path, blank=True)
+    bio = models.CharField(max_length=500, blank=True)
+    birth_date = models.DateField(blank=True, null=True)
+    gender = models.CharField(max_length=1, choices=Gender.choices, default=Gender.N)
     country = CountryField(
         help_text="Select your country",
     )
@@ -78,10 +63,10 @@ class Profile(models.Model):
         max_length=20,
         validators=[
             RegexValidator(
-                regex=r'^\+?1?\d{9,15}$',
-                message="Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed."
+                regex=r"^\+?1?\d{9,15}$",
+                message="Phone number must be entered in the format: '+999999999'. Up to 15 digits allowed.",
             )
-        ]
+        ],
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -94,77 +79,48 @@ class Profile(models.Model):
     )
 
     @property
-    def followers(self):
-        return Profile.objects.filter(following=self)
-
-    @property
     def full_name(self):
         return f"{self.first_name} {self.last_name}"
 
 
 class Post(models.Model):
-    author = models.ForeignKey(
-        Profile,
-        on_delete=models.CASCADE,
-        related_name="posts"
-    )
-    title = models.CharField(
-        max_length=100
-    )
-    content = models.CharField(
-        max_length=1000,
-        validators=[
-            MinLengthValidator(50)
-        ]
-    )
+    author = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="posts")
+    title = models.CharField(max_length=100)
+    content = models.CharField(max_length=1000, validators=[MinLengthValidator(50)])
     image = models.ImageField(upload_to=post_image_file_path, blank=True)
-    published_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(default=timezone.now)
     is_published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    likes = models.ManyToManyField(
-        Profile,
-        related_name="posts_liked",
-        blank=True
-    )
+    likes = models.ManyToManyField(Profile, related_name="posts_liked", blank=True)
 
-    @property
-    def likes_count(self):
-        return self.likes.count()
+    @staticmethod
+    def validate_published_at(value, error_to_raise):
+        value = value.replace(second=0, microsecond=0)
+        now_trimmed = timezone.now().replace(second=0, microsecond=0)
+        if value < now_trimmed:
+            raise error_to_raise("Scheduled time must be in the future")
+
+    def clean(self):
+        Post.validate_published_at(self.published_at, ValidationError)
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        return super().save(*args, **kwargs)
-
-    def clean(self):
-        if self.published_at and self.published_at < timezone.now():
-            if not self.is_published:
-                raise ValidationError("Scheduled time must be in the future")
+        super(Post, self).save(*args, **kwargs)
 
     class Meta:
-        ordering = ("created_at",)
+        ordering = ("-created_at",)
         unique_together = ("author", "title")
 
 
 class Comment(models.Model):
-    post = models.ForeignKey(
-        Post,
-        on_delete=models.CASCADE,
-        related_name="comments"
-    )
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")
     author = models.ForeignKey(
-        Profile,
-        on_delete=models.CASCADE,
-        related_name="comments"
+        Profile, on_delete=models.CASCADE, related_name="comments"
     )
-    content = models.CharField(
-        max_length=255,
-        validators=[
-            MinLengthValidator(10)
-        ]
-    )
+    content = models.CharField(max_length=255, validators=[MinLengthValidator(10)])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ("created_at",)
+        ordering = ("-created_at",)

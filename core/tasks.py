@@ -6,10 +6,8 @@ from core.models import Post
 @shared_task
 def publish_post(post_id):
     try:
-        print(timezone.now())
         updated = Post.objects.filter(id=post_id).update(
-            is_published=True,
-            published_at=timezone.now()
+            is_published=True, published_at=timezone.now()
         )
         if updated:
             return f"Post {post_id} published successfully"
